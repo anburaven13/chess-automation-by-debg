@@ -1,4 +1,4 @@
-// Deterministic Validator for Clock Parsing & Delay Math
+// Deterministic Validator for Clock Parsing, Delay Rules & Syntax
 const fs = require('fs');
 const assert = require('assert');
 
@@ -32,56 +32,61 @@ function parseClockSecondsFromText(text) {
 }
 
 function testComputeMoveDelay(mySec, oppSec, syncClock) {
-  const baseDelay = 1500;
+  const baseDelay = 1000;
   if (!syncClock) return baseDelay;
   if (mySec === null || oppSec === null) return baseDelay;
 
-  // Emergency low time
-  if (mySec < 25 || oppSec < 20) {
-    return 800; // rapid
+  // Short on time: play rapidly and never burn clock
+  if (mySec < 45) {
+    return 700;
+  }
+
+  // Only match when opponent has LESS time than us
+  if (oppSec >= mySec) {
+    return baseDelay;
   }
 
   const bufferSeconds = 10;
   const targetMySeconds = oppSec + bufferSeconds;
 
   if (mySec > targetMySeconds) {
-    const secondsToBurn = mySec - targetMySeconds;
-    const delayMs = Math.min(secondsToBurn * 1000, 30000);
-    return Math.max(delayMs, baseDelay);
+    const maxSafeBurn = mySec - 45;
+    const secondsToBurn = Math.min(mySec - targetMySeconds, maxSafeBurn, 25);
+    if (secondsToBurn > 1) {
+      return Math.max(secondsToBurn * 1000, baseDelay);
+    }
   }
 
   return baseDelay;
 }
 
-// Tests for parseClockSeconds
-assert.strictEqual(parseClockSecondsFromText('8:30'), 510, '8:30 should be 510s');
-assert.strictEqual(parseClockSecondsFromText('08:30'), 510, '08:30 should be 510s');
-assert.strictEqual(parseClockSecondsFromText('10:00'), 600, '10:00 should be 600s');
-assert.strictEqual(parseClockSecondsFromText('1:02:15'), 3735, '1:02:15 should be 3735s');
-assert.strictEqual(parseClockSecondsFromText('0:15.5'), 15.5, '0:15.5 should be 15.5s');
-assert.strictEqual(parseClockSecondsFromText('invalid'), null, 'invalid text should be null');
+// Clock parsing tests
+assert.strictEqual(parseClockSecondsFromText('8:30'), 510);
+assert.strictEqual(parseClockSecondsFromText('08:30'), 510);
+assert.strictEqual(parseClockSecondsFromText('10:00'), 600);
+assert.strictEqual(parseClockSecondsFromText('1:02:15'), 3735);
+assert.strictEqual(parseClockSecondsFromText('0:15.5'), 15.5);
+assert.strictEqual(parseClockSecondsFromText('invalid'), null);
 console.log('✓ Clock Parsing Unit Tests Passed.');
 
-// Tests for delay calculation
-// Case A: User is at 9:15 (555s), Opponent is at 8:30 (510s). Target is 8:40 (520s). Difference = 35s -> Capped at 30s = 30000ms.
-const delayA = testComputeMoveDelay(555, 510, true);
-assert.strictEqual(delayA, 30000, 'Delay for 9:15 vs 8:30 should burn to match target');
+// Delay rules tests
+// Case A: Opponent has less time (510s vs 555s), not short in time -> burns capped at 25s (25000ms)
+assert.strictEqual(testComputeMoveDelay(555, 510, true), 25000);
 
-// Case B: User is at 8:45 (525s), Opponent is at 8:30 (510s). Target is 8:40 (520s). Difference = 5s -> 5000ms.
-const delayB = testComputeMoveDelay(525, 510, true);
-assert.strictEqual(delayB, 5000, 'Delay for 8:45 vs 8:30 should be 5000ms');
+// Case B: Opponent has less time (510s vs 525s), target 520s -> burns 5s (5000ms)
+assert.strictEqual(testComputeMoveDelay(525, 510, true), 5000);
 
-// Case C: User is at 8:35 (515s), Opponent is at 8:30 (510s). Target is 8:40 (520s). User is already within +10s -> baseDelay (1500ms).
-const delayC = testComputeMoveDelay(515, 510, true);
-assert.strictEqual(delayC, 1500, 'Delay for 8:35 vs 8:30 should be baseDelay');
+// Case C: Opponent has MORE time than us (600s vs 500s) -> does NOT match, returns baseDelay
+assert.strictEqual(testComputeMoveDelay(500, 600, true), 1000);
 
-// Case D: User is in time trouble (18s). Opponent has 200s. Should play rapid without burning clock.
-const delayD = testComputeMoveDelay(18, 200, true);
-assert.strictEqual(delayD, 800, 'Emergency time trouble should return rapid delay');
+// Case D: We are short on time (35s), even though opponent has less (10s) -> fast 700ms, NO delay!
+assert.strictEqual(testComputeMoveDelay(35, 10, true), 700);
 
-// Case E: Sync Clock is disabled. Should return baseDelay.
-const delayE = testComputeMoveDelay(555, 510, false);
-assert.strictEqual(delayE, 1500, 'Disabled sync should return baseDelay');
+// Case E: We have 50s, opponent has 20s -> maxSafeBurn is 50 - 45 = 5s (never drops us below 45s)
+assert.strictEqual(testComputeMoveDelay(50, 20, true), 5000);
 
-console.log('✓ Time Matching Math & Delay Unit Tests Passed.');
+// Case F: Sync disabled -> baseDelay
+assert.strictEqual(testComputeMoveDelay(555, 510, false), 1000);
+
+console.log('✓ Updated Clock Matching Unit Tests Passed.');
 console.log('VERDICT: PASS');

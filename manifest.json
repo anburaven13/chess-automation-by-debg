@@ -12,6 +12,7 @@
   "host_permissions": [
     "https://stockfish.online/*",
     "https://tablebase.lichess.ovh/*",
+    "https://lichess.org/*",
     "<all_urls>"
   ],
   "action": {

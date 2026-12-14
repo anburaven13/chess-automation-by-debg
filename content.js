@@ -3,67 +3,79 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     try {
       const fen = extractFEN(request.turn);
       sendResponse({ fen: fen });
-    } catch(e) {
+    } catch (e) {
       sendResponse({ error: e.message });
     }
     return true;
   }
-  
+
   if (request.type === 'chess_move') {
-    handleChessMove(request.from, request.to)
+    handleChessMove(request.from, request.to, request.promo || null)
       .then(() => sendResponse({ success: true }))
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true;
   }
 });
 
-function extractFEN(turn) {
+const PIECE_CHAR_MAP = {
+  wp: 'P', wn: 'N', wb: 'B', wr: 'R', wq: 'Q', wk: 'K',
+  bp: 'p', bn: 'n', bb: 'b', br: 'r', bq: 'q', bk: 'k'
+};
+
+function getMainBoard() {
   const boards = Array.from(document.querySelectorAll('chess-board, wc-chess-board, .board, #board-single'));
-  if (boards.length === 0) throw new Error("No chess board found. Make sure you are on chess.com and a game has started.");
-  const board = boards.reduce((max, b) => (b.getBoundingClientRect().width > max.getBoundingClientRect().width) ? b : max, boards[0]);
-  
+  if (boards.length === 0) {
+    throw new Error("No chess board found. Make sure you are on chess.com and a game has started.");
+  }
+  return boards.reduce(
+    (max, b) => (b.getBoundingClientRect().width > max.getBoundingClientRect().width ? b : max),
+    boards[0]
+  );
+}
+
+function getBoardColor(board) {
+  return board.classList.contains('flipped') ? 'b' : 'w';
+}
+
+function extractFEN(turn) {
+  const board = getMainBoard();
   const pieces = board.querySelectorAll('.piece');
   if (pieces.length === 0) throw new Error("No chess pieces found.");
 
   const isFlipped = board.classList.contains('flipped');
+  const activeTurn = turn || getBoardColor(board);
   const boardRect = board.getBoundingClientRect();
+  if (boardRect.width === 0 || boardRect.height === 0) {
+    throw new Error("Chess board is not visible.");
+  }
   const sqW = boardRect.width / 8;
   const sqH = boardRect.height / 8;
 
   const boardArr = Array(8).fill(null).map(() => Array(8).fill(null));
-  
+
   pieces.forEach(p => {
+    const pRect = p.getBoundingClientRect();
+    if (pRect.width === 0 || pRect.height === 0) return;
+
     let pieceType = '';
     p.classList.forEach(c => {
-      if (c.length === 2 && (c[0] === 'w' || c[0] === 'b')) pieceType = c;
+      if (PIECE_CHAR_MAP[c]) pieceType = c;
     });
     if (!pieceType) return;
-    
-    const pRect = p.getBoundingClientRect();
+
     const pX = pRect.left + pRect.width / 2;
     const pY = pRect.top + pRect.height / 2;
 
     let visualX = Math.floor((pX - boardRect.left) / sqW);
     let visualY = Math.floor((pY - boardRect.top) / sqH);
-    
+
     visualX = Math.max(0, Math.min(7, visualX));
     visualY = Math.max(0, Math.min(7, visualY));
-    
-    let fenRow, fenCol;
-    if (isFlipped) {
-       fenRow = 7 - visualY;
-       fenCol = 7 - visualX;
-    } else {
-       fenRow = visualY;
-       fenCol = visualX;
-    }
-    
-    const charMap = {
-      'wp': 'P', 'wn': 'N', 'wb': 'B', 'wr': 'R', 'wq': 'Q', 'wk': 'K',
-      'bp': 'p', 'bn': 'n', 'bb': 'b', 'br': 'r', 'bq': 'q', 'bk': 'k'
-    };
-    
-    boardArr[fenRow][fenCol] = charMap[pieceType];
+
+    const fenRow = isFlipped ? 7 - visualY : visualY;
+    const fenCol = isFlipped ? 7 - visualX : visualX;
+
+    boardArr[fenRow][fenCol] = PIECE_CHAR_MAP[pieceType];
   });
 
   let fen = '';
@@ -83,11 +95,11 @@ function extractFEN(turn) {
     if (empty > 0) fen += empty;
     if (r < 7) fen += '/';
   }
-  
+
   if (fen === '8/8/8/8/8/8/8/8') {
     throw new Error("Could not detect piece positions. Please ensure the board is visible on screen.");
   }
-  
+
   let castling = '';
   if (boardArr[7][4] === 'K') {
     if (boardArr[7][7] === 'R') castling += 'K';
@@ -98,93 +110,114 @@ function extractFEN(turn) {
     if (boardArr[0][0] === 'r') castling += 'q';
   }
   if (castling === '') castling = '-';
-  
-  return fen + ` ${turn} ${castling} - 0 1`;
+
+  return fen + ` ${activeTurn} ${castling} - 0 1`;
 }
 
-async function handleChessMove(from, to) {
-    from = from.toLowerCase();
-    to = to.toLowerCase();
-    
-    const boards = Array.from(document.querySelectorAll('chess-board, wc-chess-board, .board, #board-single'));
-    if (boards.length === 0) throw new Error("Could not find a chess board on the page.");
-    const board = boards.reduce((max, b) => (b.getBoundingClientRect().width > max.getBoundingClientRect().width) ? b : max, boards[0]);
-    
-    const isFlipped = board.classList.contains('flipped');
-    const rect = board.getBoundingClientRect();
-    const squareWidth = rect.width / 8;
-    const squareHeight = rect.height / 8;
-    
-    function getSquareCoords(sq) {
-       const file = sq.charCodeAt(0) - 97;
-       const rank = parseInt(sq[1]) - 1;
-       
-       let xIndex = isFlipped ? 7 - file : file;
-       let yIndex = isFlipped ? rank : 7 - rank; 
-       
-       return {
-         x: rect.left + (xIndex * squareWidth) + (squareWidth / 2),
-         y: rect.top + (yIndex * squareHeight) + (squareHeight / 2)
-       };
-    }
-    
-    const fromCoords = getSquareCoords(from);
-    const toCoords = getSquareCoords(to);
-    
-    function simulateClick(x, y) {
-      const indicator = document.createElement('div');
-      indicator.style.position = 'fixed';
-      indicator.style.left = `${x - 10}px`;
-      indicator.style.top = `${y - 10}px`;
-      indicator.style.width = '20px';
-      indicator.style.height = '20px';
-      indicator.style.backgroundColor = 'rgba(0, 255, 0, 0.7)';
-      indicator.style.border = '2px solid black';
-      indicator.style.borderRadius = '50%';
-      indicator.style.zIndex = '2147483647';
-      indicator.style.pointerEvents = 'none';
-      document.body.appendChild(indicator);
-      setTimeout(() => indicator.remove(), 1000);
+function simulateClick(x, y) {
+  const indicator = document.createElement('div');
+  indicator.style.position = 'fixed';
+  indicator.style.left = `${x - 10}px`;
+  indicator.style.top = `${y - 10}px`;
+  indicator.style.width = '20px';
+  indicator.style.height = '20px';
+  indicator.style.backgroundColor = 'rgba(0, 255, 0, 0.7)';
+  indicator.style.border = '2px solid black';
+  indicator.style.borderRadius = '50%';
+  indicator.style.zIndex = '2147483647';
+  indicator.style.pointerEvents = 'none';
+  document.body.appendChild(indicator);
+  setTimeout(() => indicator.remove(), 1000);
 
-      const element = document.elementFromPoint(x, y);
-      if (element) {
-        const eventOpts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y };
-        element.dispatchEvent(new MouseEvent('pointerdown', eventOpts));
-        element.dispatchEvent(new MouseEvent('mousedown', eventOpts));
-        element.dispatchEvent(new MouseEvent('pointerup', eventOpts));
-        element.dispatchEvent(new MouseEvent('mouseup', eventOpts));
-        element.dispatchEvent(new MouseEvent('click', eventOpts));
-      }
-    }
-    
-    simulateClick(fromCoords.x, fromCoords.y);
-    
-    return new Promise(resolve => {
-       setTimeout(() => {
-         simulateClick(toCoords.x, toCoords.y);
-         resolve();
-       }, 150);
+  const element = document.elementFromPoint(x, y);
+  if (element) {
+    const eventOpts = { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y };
+    element.dispatchEvent(new MouseEvent('pointerdown', eventOpts));
+    element.dispatchEvent(new MouseEvent('mousedown', eventOpts));
+    element.dispatchEvent(new MouseEvent('pointerup', eventOpts));
+    element.dispatchEvent(new MouseEvent('mouseup', eventOpts));
+    element.dispatchEvent(new MouseEvent('click', eventOpts));
+  }
+}
+
+async function handleChessMove(from, to, promo = null) {
+  from = from.toLowerCase();
+  to = to.toLowerCase();
+
+  const board = getMainBoard();
+  const isFlipped = board.classList.contains('flipped');
+  const myColor = getBoardColor(board);
+  const rect = board.getBoundingClientRect();
+  const squareWidth = rect.width / 8;
+  const squareHeight = rect.height / 8;
+
+  function getSquareCoords(sq) {
+    const file = sq.charCodeAt(0) - 97;
+    const rank = parseInt(sq[1], 10) - 1;
+
+    const xIndex = isFlipped ? 7 - file : file;
+    const yIndex = isFlipped ? rank : 7 - rank;
+
+    return {
+      x: rect.left + (xIndex * squareWidth) + (squareWidth / 2),
+      y: rect.top + (yIndex * squareHeight) + (squareHeight / 2)
+    };
+  }
+
+  const fromCoords = getSquareCoords(from);
+  const toCoords = getSquareCoords(to);
+
+  simulateClick(fromCoords.x, fromCoords.y);
+
+  await new Promise(resolve => {
+    setTimeout(() => {
+      simulateClick(toCoords.x, toCoords.y);
+      resolve();
+    }, 150);
+  });
+
+  if (promo) {
+    await new Promise(resolve => {
+      setTimeout(() => {
+        const promoChar = promo.toLowerCase();
+        const promoEl =
+          document.querySelector(`.promotion-piece.${myColor}${promoChar}`) ||
+          document.querySelector(`.promotion-window .${myColor}${promoChar}`);
+        if (promoEl) {
+          const pRect = promoEl.getBoundingClientRect();
+          if (pRect.width > 0 && pRect.height > 0) {
+            simulateClick(pRect.left + pRect.width / 2, pRect.top + pRect.height / 2);
+          }
+        }
+        resolve();
+      }, 220);
     });
+  }
 }
 
 // ==== AUTO-PLAY & CLOCK SYNC LOGIC ====
 let isAutoPlay = false;
-let botColor = 'w';
 let syncClock = true;
 let isThinking = false;
 let lastFen = '';
 
-// Sync settings with popup
-chrome.storage.local.get(['autoPlay', 'botColor', 'syncClock'], (res) => {
+chrome.storage.local.get(['autoPlay', 'syncClock'], (res) => {
   if (res.autoPlay !== undefined) isAutoPlay = res.autoPlay;
-  if (res.botColor !== undefined) botColor = res.botColor;
   if (res.syncClock !== undefined) syncClock = res.syncClock;
 });
 chrome.storage.onChanged.addListener((changes) => {
   if (changes.autoPlay) isAutoPlay = changes.autoPlay.newValue;
-  if (changes.botColor) botColor = changes.botColor.newValue;
   if (changes.syncClock) syncClock = changes.syncClock.newValue;
 });
+
+function isClockActive(clockEl) {
+  if (!clockEl) return false;
+  return (
+    clockEl.classList.contains('clock-player-turn') ||
+    clockEl.classList.contains('active') ||
+    clockEl.classList.contains('clock-active')
+  );
+}
 
 // Robust Clock Parser (supports mm:ss, hh:mm:ss, and ss.s)
 function parseClockSeconds(clockElement) {
@@ -193,16 +226,14 @@ function parseClockSeconds(clockElement) {
   const text = (timeEl.innerText || timeEl.textContent || '').trim();
   const match = text.match(/(\d+):(\d+)(?::(\d+))?(?:\.(\d+))?/);
   if (!match) return null;
-  
+
   if (match[3] !== undefined) {
-    // hh:mm:ss
     const h = parseInt(match[1], 10);
     const m = parseInt(match[2], 10);
     const s = parseInt(match[3], 10);
     const ms = match[4] ? parseFloat("0." + match[4]) : 0;
     return h * 3600 + m * 60 + s + ms;
   } else {
-    // mm:ss
     const m = parseInt(match[1], 10);
     const s = parseInt(match[2], 10);
     const ms = match[4] ? parseFloat("0." + match[4]) : 0;
@@ -210,10 +241,11 @@ function parseClockSeconds(clockElement) {
   }
 }
 
-// Compute dynamic delay to match opponent's time
+// Compute dynamic delay:
+// - Never activates when we are short on time (< 45s)
+// - Only activates when opponent has LESS time than us
 function computeMoveDelay(myClockEl, oppClockEl) {
-  // Base natural human reaction delay (between 1.0s and 2.0s with slight jitter)
-  const baseDelay = 1000 + Math.floor(Math.random() * 1000);
+  const baseDelay = 800 + Math.floor(Math.random() * 700); // 0.8s - 1.5s
 
   if (!syncClock) return baseDelay;
 
@@ -224,28 +256,30 @@ function computeMoveDelay(myClockEl, oppClockEl) {
     return baseDelay;
   }
 
-  // Low-time emergency guardrail: under 25 seconds remaining, play rapidly to prevent flagging
-  if (mySec < 25 || oppSec < 20) {
-    return 600 + Math.floor(Math.random() * 500); // 0.6s - 1.1s
+  // Short on time: play rapidly and never burn clock
+  if (mySec < 45) {
+    return 500 + Math.floor(Math.random() * 400); // 0.5s - 0.9s
   }
 
-  // Target: Keep our clock no more than (opponent time + ~9-10s)
+  // Only match when opponent has LESS time than us
+  if (oppSec >= mySec) {
+    return baseDelay;
+  }
+
   const bufferSeconds = 8.5 + (Math.random() * 1.5);
   const targetMySeconds = oppSec + bufferSeconds;
 
   if (mySec > targetMySeconds) {
-    // We are ahead of target; burn clock to match opponent
-    const secondsToBurn = mySec - targetMySeconds;
-    // Cap single move delay to max 30s so the game keeps moving progressively
-    const delayMs = Math.min(secondsToBurn * 1000, 30000);
-    return Math.max(delayMs, baseDelay);
+    const maxSafeBurn = mySec - 45; // never burn into short-time territory
+    const secondsToBurn = Math.min(mySec - targetMySeconds, maxSafeBurn, 25);
+    if (secondsToBurn > 1) {
+      return Math.max(secondsToBurn * 1000, baseDelay);
+    }
   }
 
-  // If already at or below target time, play with natural delay
   return baseDelay;
 }
 
-// Optional sleek on-screen status badge
 function showSyncBadge(text, durationMs) {
   let badge = document.getElementById('debg-sync-badge');
   if (!badge) {
@@ -278,52 +312,98 @@ function showSyncBadge(text, durationMs) {
   }, durationMs);
 }
 
-// Check every 1.5 seconds if it's our turn
+function getClocks() {
+  const bottomClock = document.querySelector('.clock-bottom, .player-bottom .clock-component');
+  const topClock = document.querySelector('.clock-top, .player-top .clock-component');
+  return { bottomClock, topClock };
+}
+
+// Check every 1.2 seconds if it's our turn
 setInterval(() => {
   if (!isAutoPlay || isThinking) return;
 
-  // Chess.com highlights the local player's clock when it's their turn
-  const bottomClock = document.querySelector('.clock-bottom, .player-bottom .clock-component');
-  const topClock = document.querySelector('.clock-top, .player-top .clock-component');
-  if (!bottomClock) return; // Not in a game
+  const { bottomClock, topClock } = getClocks();
+  if (!bottomClock) return;
 
-  const isMyTurn = bottomClock.classList.contains('clock-player-turn') || 
-                   bottomClock.classList.contains('active') ||
-                   bottomClock.classList.contains('clock-active');
-                   
-  if (isMyTurn) {
-    try {
-      const currentFen = extractFEN(botColor);
-      
-      // Don't calculate the exact same position twice (e.g., if click failed)
-      if (currentFen === lastFen) return;
-      
-      isThinking = true;
-      const delayMs = computeMoveDelay(bottomClock, topClock);
-
-      if (delayMs > 2500) {
-        showSyncBadge(`🕒 Matching opponent clock... (${(delayMs / 1000).toFixed(0)}s)`, delayMs);
-      }
-      
-      setTimeout(() => {
-        chrome.runtime.sendMessage({ action: 'get_best_move', fen: currentFen }, (engineResponse) => {
-          if (engineResponse && engineResponse.move) {
-            const move = engineResponse.move;
-            handleChessMove(move.substring(0, 2), move.substring(2, 4)).then(() => {
-              lastFen = currentFen; // Remember this position so we don't spam clicks
-              setTimeout(() => { isThinking = false; }, 1000);
-            }).catch(() => {
-              isThinking = false;
-            });
-          } else {
-            isThinking = false;
-          }
-        });
-      }, delayMs);
-      
-    } catch(e) {
-       // If fen extraction fails (e.g. game over screen), do nothing.
-       isThinking = false;
-    }
+  const isMyTurn = isClockActive(bottomClock) && !isClockActive(topClock);
+  if (!isMyTurn) {
+    lastFen = '';
+    return;
   }
-}, 1500);
+
+  try {
+    const board = getMainBoard();
+    const myColor = getBoardColor(board);
+    const initialFen = extractFEN(myColor);
+
+    if (initialFen === lastFen) return;
+
+    isThinking = true;
+    const delayMs = computeMoveDelay(bottomClock, topClock);
+
+    if (delayMs > 2500) {
+      showSyncBadge(`Matching opponent clock... (${(delayMs / 1000).toFixed(0)}s)`, delayMs);
+    }
+
+    setTimeout(() => {
+      if (!isAutoPlay) {
+        isThinking = false;
+        return;
+      }
+
+      const clocksNow = getClocks();
+      if (!isClockActive(clocksNow.bottomClock) || isClockActive(clocksNow.topClock)) {
+        isThinking = false;
+        return;
+      }
+
+      let freshFen;
+      try {
+        const freshBoard = getMainBoard();
+        freshFen = extractFEN(getBoardColor(freshBoard));
+      } catch {
+        isThinking = false;
+        return;
+      }
+
+      chrome.runtime.sendMessage({ action: 'get_best_move', fen: freshFen }, (engineResponse) => {
+        if (!engineResponse || !engineResponse.move) {
+          isThinking = false;
+          return;
+        }
+
+        // Verify board and turn didn't change while the API was responding
+        const clocksAfter = getClocks();
+        if (!isAutoPlay || !isClockActive(clocksAfter.bottomClock) || isClockActive(clocksAfter.topClock)) {
+          isThinking = false;
+          return;
+        }
+
+        try {
+          const confirmBoard = getMainBoard();
+          const confirmFen = extractFEN(getBoardColor(confirmBoard));
+          if (confirmFen !== freshFen) {
+            isThinking = false;
+            return;
+          }
+        } catch {
+          isThinking = false;
+          return;
+        }
+
+        const move = engineResponse.move;
+        const promo = move.length > 4 ? move[4] : null;
+        handleChessMove(move.substring(0, 2), move.substring(2, 4), promo)
+          .then(() => {
+            lastFen = freshFen;
+            setTimeout(() => { isThinking = false; }, 900);
+          })
+          .catch(() => {
+            isThinking = false;
+          });
+      });
+    }, delayMs);
+  } catch {
+    isThinking = false;
+  }
+}, 1200);

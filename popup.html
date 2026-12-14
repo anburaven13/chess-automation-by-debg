@@ -5,143 +5,361 @@
   <title>Chess Automation by debg</title>
   <style>
     :root {
-      --text: #ffffff;
-      --accent: rgba(127, 166, 80, 0.8);
-      --accent-hover: rgba(127, 166, 80, 1);
-    }
-    
-    body { 
-      width: 320px; 
-      margin: 0; 
-      padding: 20px; 
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      color: var(--text);
-      /* Liquid Background Gradient */
-      background: linear-gradient(-45deg, #1a2a6c, #b21f1f, #fdbb2d);
-      background-size: 400% 400%;
-      animation: gradientBG 15s ease infinite;
+      --bg-deep: #0b0f17;
+      --glass-bg: rgba(255, 255, 255, 0.06);
+      --glass-bg-hover: rgba(255, 255, 255, 0.10);
+      --glass-border: rgba(255, 255, 255, 0.12);
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #10b981;
+      --accent-glow: rgba(16, 185, 129, 0.35);
+      --gold: #f59e0b;
+      --gold-soft: rgba(245, 158, 11, 0.16);
     }
 
-    @keyframes gradientBG {
-      0% { background-position: 0% 50%; }
-      50% { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
+    * {
+      box-sizing: border-box;
     }
 
-    /* Glassmorphism Base Class */
-    .glass {
-      background: rgba(255, 255, 255, 0.1);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
-      border-radius: 12px;
+    body {
+      width: 340px;
+      margin: 0;
+      padding: 18px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      color: var(--text-primary);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(16, 185, 129, 0.22) 0%, transparent 48%),
+        radial-gradient(circle at 85% 20%, rgba(59, 130, 246, 0.18) 0%, transparent 45%),
+        radial-gradient(circle at 50% 95%, rgba(245, 158, 11, 0.14) 0%, transparent 50%),
+        var(--bg-deep);
+      position: relative;
+      overflow-x: hidden;
     }
 
-    h3 { 
-      margin-top: 0; 
-      text-align: center; 
-      padding-bottom: 15px; 
-      font-size: 20px;
-      font-weight: 600;
-      text-shadow: 0 2px 4px rgba(0,0,0,0.3);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    .card {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      border-radius: 14px;
     }
 
-    .turn-selector { 
-      display: flex; 
-      justify-content: space-around; 
-      margin: 15px 0; 
-      padding: 12px; 
-    }
-    
-    label { 
-      cursor: pointer; 
-      display: flex; 
-      align-items: center; 
-      gap: 6px; 
-      font-weight: 500; 
-      text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding: 2px 2px 12px 2px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    .auto-play-container {
-      margin-bottom: 15px; 
-      padding: 12px; 
-      text-align: center;
-    }
-
-    .auto-play-container label {
-      display: inline-flex; 
-      color: #ffb8b8; 
-      font-weight: bold;
-      text-shadow: 0 1px 3px rgba(0,0,0,0.4);
-    }
-
-    button { 
-      background: rgba(255, 255, 255, 0.15);
-      backdrop-filter: blur(5px);
-      color: #fff; 
-      font-weight: bold; 
-      font-size: 15px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      padding: 14px; 
-      border-radius: 12px; 
-      width: 100%; 
-      cursor: pointer;
-      transition: all 0.3s ease;
-      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-      text-shadow: 0 1px 2px rgba(0,0,0,0.3);
-    }
-
-    button:hover { 
-      background: rgba(255, 255, 255, 0.25); 
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
-    }
-    
-    button:disabled { 
-      background: rgba(0, 0, 0, 0.2); 
-      color: rgba(255, 255, 255, 0.5); 
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      cursor: not-allowed; 
-      transform: none;
-    }
-    
-    .status-box {
-      margin-top: 15px;
-      padding: 15px;
-      text-align: center;
-      min-height: 45px;
+    .brand {
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      font-size: 14px;
+      gap: 2px;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
       font-weight: 500;
-      text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      letter-spacing: 0.02em;
+    }
+
+    .badge-pro {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fcd34d;
+      background: var(--gold-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      padding: 4px 8px;
+      border-radius: 999px;
+    }
+
+    /* Segmented Color Selector */
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 0 0 8px 4px;
+    }
+
+    .turn-selector {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 5px;
+      margin-bottom: 14px;
+    }
+
+    .turn-option {
+      position: relative;
+      cursor: pointer;
+    }
+
+    .turn-option input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .turn-pill {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: all 0.2s ease;
+      border: 1px solid transparent;
+    }
+
+    .turn-option:hover .turn-pill {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .turn-option input:checked + .turn-pill {
+      color: #ffffff;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.07) 100%);
+      border-color: rgba(255, 255, 255, 0.22);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+    }
+
+    .piece-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .piece-dot.white {
+      background: #f8fafc;
+      box-shadow: 0 0 6px rgba(255, 255, 255, 0.5);
+    }
+
+    .piece-dot.black {
+      background: #1e293b;
+      border: 1.5px solid #64748b;
+    }
+
+    /* Toggle Rows */
+    .controls-card {
+      padding: 6px 14px;
+      margin-bottom: 14px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-row + .toggle-row {
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding-right: 10px;
+    }
+
+    .toggle-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .toggle-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Switch */
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      transition: all 0.25s ease;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      top: 2px;
+      background: #ffffff;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .switch input:checked + .slider {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      border-color: rgba(52, 211, 153, 0.6);
+      box-shadow: 0 0 14px var(--accent-glow);
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(18px);
+    }
+
+    /* Primary Button */
+    button#playBtn {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    }
+
+    button#playBtn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+      filter: brightness(1.06);
+    }
+
+    button#playBtn:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    button#playBtn:disabled {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.1);
+      color: var(--text-muted);
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    /* Status Box */
+    .status-box {
+      margin-top: 12px;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: #e2e8f0;
+      line-height: 1.35;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      flex-shrink: 0;
+    }
+
+    #status {
+      flex: 1;
+      word-break: break-word;
     }
   </style>
 </head>
 <body>
-  <h3 class="glass" style="border: none; background: transparent; box-shadow: none; backdrop-filter: none; margin-bottom: 0;">Chess Automation by debg</h3>
-  
-  <div class="turn-selector glass">
-    <label><input type="radio" name="turn" value="w" checked> Play as White</label>
-    <label><input type="radio" name="turn" value="b"> Play as Black</label>
+  <div class="header">
+    <div class="brand">
+      <h3 class="brand-title">Chess Automation by debg</h3>
+      <span class="brand-sub">Stockfish D15 &bull; Syzygy Tablebase</span>
+    </div>
+    <span class="badge-pro">Online</span>
   </div>
-  
-  <div class="auto-play-container glass">
-    <label style="display: block; margin-bottom: 8px;">
-      <input type="checkbox" id="autoPlayToggle"> ENABLE AUTO-PLAY
+
+  <div class="section-label">Side</div>
+  <div class="turn-selector card">
+    <label class="turn-option">
+      <input type="radio" name="turn" value="w" checked>
+      <span class="turn-pill"><span class="piece-dot white"></span>White</span>
     </label>
-    <label style="display: block; font-size: 13px; color: #bde0fe; font-weight: 500; cursor: pointer;">
-      <input type="checkbox" id="syncClockToggle" checked> Match Opponent Time (Max +10s)
+    <label class="turn-option">
+      <input type="radio" name="turn" value="b">
+      <span class="turn-pill"><span class="piece-dot black"></span>Black</span>
     </label>
   </div>
-  
-  <button id="playBtn" class="glass">Manual: Calculate & Play</button>
-  
-  <div class="status-box glass" id="status">
-    Ready. Select your color!
+
+  <div class="section-label">Automation</div>
+  <div class="controls-card card">
+    <label class="toggle-row" for="autoPlayToggle">
+      <div class="toggle-info">
+        <span class="toggle-title">Auto-Play</span>
+        <span class="toggle-desc">Automatically play when it's your turn</span>
+      </div>
+      <div class="switch">
+        <input type="checkbox" id="autoPlayToggle">
+        <span class="slider"></span>
+      </div>
+    </label>
+
+    <label class="toggle-row" for="syncClockToggle">
+      <div class="toggle-info">
+        <span class="toggle-title">Match Opponent Time</span>
+        <span class="toggle-desc">Pace moves when ahead (skips if &lt;45s)</span>
+      </div>
+      <div class="switch">
+        <input type="checkbox" id="syncClockToggle" checked>
+        <span class="slider"></span>
+      </div>
+    </label>
+  </div>
+
+  <button id="playBtn">Calculate &amp; Play Move</button>
+
+  <div class="status-box card">
+    <span class="status-dot"></span>
+    <div id="status">Ready. Select your color!</div>
   </div>
 
   <script src="popup.js"></script>

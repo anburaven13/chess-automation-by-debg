@@ -64,7 +64,8 @@ playBtn.addEventListener('click', async () => {
         chrome.tabs.sendMessage(tabs[0].id, { 
           type: 'chess_move', 
           from: move.substring(0, 2), 
-          to: move.substring(2, 4) 
+          to: move.substring(2, 4),
+          promo: move.length > 4 ? move[4] : null
         }, (clickResponse) => {
           if (!clickResponse || !clickResponse.success) {
              statusDiv.textContent = "Failed to click on the board.";
